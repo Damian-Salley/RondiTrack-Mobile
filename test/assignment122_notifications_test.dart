@@ -79,6 +79,7 @@ void main() {
           pushPlatformProvider.overrideWithValue(enabled ? platform : null),
           languagePreferencesProvider.overrideWithValue(prefs),
           offlineStorageEnabledProvider.overrideWithValue(true),
+          initialPushRouteProvider.overrideWithValue('/profile'),
           paymentNoticeProvider.overrideWith((_) => notices.stream),
         ],
       );

@@ -58,10 +58,12 @@ class PushRegistration {
   Future<void> _pending = Future.value();
   String? _id;
   bool _active = false;
+  int _epoch = 0;
 
   void signIn() {
     if (_active) return;
     _active = true;
+    _epoch++;
     _subscription = platform.installations.listen((id) {
       if (!_active) return;
       _id = id;
@@ -81,20 +83,23 @@ class PushRegistration {
   String? _sent;
 
   void _send() {
+    final epoch = _epoch;
     final id = _id;
     _pending = _pending.then((_) async {
-      if (!_active || id == null || id == _sent || id != _id) return;
+      if (!_active || epoch != _epoch || id == null || id == _sent || id != _id)
+        return;
       final sent = await bestEffortPush(() async {
         await register(id);
         return true;
       });
-      if (sent ?? false) _sent = id;
+      if (epoch == _epoch && (sent ?? false)) _sent = id;
     });
   }
 
   Future<void> signOut() async {
     if (!_active) return;
     _active = false;
+    _epoch++;
     _retry?.cancel();
     final id = _id;
     _id = null;
