@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,7 @@ import 'package:ronditrack_mobile/core/data/generated/rondi_track_client.dart';
 import 'package:ronditrack_mobile/core/data/map_api_failure.dart';
 import 'package:ronditrack_mobile/core/money.dart';
 import 'package:ronditrack_mobile/core/telemetry/error_reporter.dart';
+import 'package:ronditrack_mobile/features/contributions/domain/payment_intent.dart';
 import 'package:ronditrack_mobile/features/session/data/session_dependencies.dart';
 import 'package:ronditrack_mobile/features/session/presentation/auth_provider.dart';
 
@@ -38,6 +40,61 @@ class ApiClient {
 
   final Dio _dio;
   final RondiTrackClient rest;
+
+  Future<void> _post(String route, {Object? data, Options? options}) async {
+    try {
+      await _dio.post<void>(route, data: data, options: options);
+    } on Object catch (error) {
+      throw mapApiFailure(error);
+    }
+  }
+
+  Future<void> confirmContribution(PaymentTarget target) async {
+    await _post(
+      '/api/v1/stokvels/${target.stokvelId}/cycles/${target.cycleId}'
+      '/contributions/${target.userId}/confirm',
+    );
+  }
+
+  Future<void> closeCycle(int cycleId, String version) async {
+    await _post(
+      '/api/v1/contributioncycles/$cycleId/close',
+      data: {'version': version},
+      options: Options(headers: {'Idempotency-Key': version}),
+    );
+  }
+
+  Future<void> recordPayout(int stokvelId, int cycleId) async {
+    await _post('/api/v1/stokvels/$stokvelId/cycles/$cycleId/payout');
+  }
+
+  Future<void> uploadProof(PaymentTarget target, Uint8List jpeg) async {
+    final base =
+        '/api/v1/stokvels/${target.stokvelId}/cycles/${target.cycleId}';
+    await _post(
+      '$base/contributions/${target.userId}/proof',
+      data: FormData.fromMap({
+        'file': MultipartFile.fromBytes(
+          jpeg,
+          filename: 'proof.jpg',
+          contentType: DioMediaType('image', 'jpeg'),
+        ),
+      }),
+    );
+  }
+
+  Future<void> registerDevice(String installationId) async {
+    await _dio.post<void>(
+      '/api/v1/me/devices',
+      data: {'installationId': installationId},
+    );
+  }
+
+  Future<void> unregisterDevice(String installationId) async {
+    await _dio.delete<void>(
+      '/api/v1/me/devices/${Uri.encodeComponent(installationId)}',
+    );
+  }
 
   Future<void> saveStokvel({
     required int id,
@@ -181,6 +238,11 @@ class SessionInterceptor extends Interceptor {
         return;
       }
       final options = request.copyWith(
+        // Clone the multipart stream before retrying with a new session.
+        data: switch (request.data) {
+          final FormData form => form.clone(),
+          final data => data,
+        },
         headers: {...request.headers, 'Authorization': 'Bearer $access'},
       );
       // This client has no session interceptor, so the replay can never loop.

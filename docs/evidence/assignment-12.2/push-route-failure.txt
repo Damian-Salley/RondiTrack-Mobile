@@ -1,0 +1,14 @@
+00:00 +0: loading C:/Users/Damian/Desktop/RondiTrackApp/RondiTrack-Mobile/test/assignment122_test.dart
+00:00 +0: push routes accept only the known type and plain positive IDs
+00:00 +0 -1: push routes accept only the known type and plain positive IDs [E]
+  Expected: null
+    Actual: '/stokvels/0/cycles/42'
+
+  package:matcher                                     expect
+  package:flutter_test/src/widget_tester.dart 473:18  expect
+  test\assignment122_test.dart 22:7                   main.<fn>
+
+00:00 +0 -1: Some tests failed.
+
+Failing tests:
+  C:/Users/Damian/Desktop/RondiTrackApp/RondiTrack-Mobile/test/assignment122_test.dart: push routes accept only the known type and plain positive IDs

@@ -16,3 +16,7 @@ final Provider<PayoutRepository> payoutRepositoryProvider =
       }
       return FakePayoutRepository(ref.watch(sessionProvider));
     });
+
+final recordPayoutProvider = Provider<Future<void> Function(int, int)>(
+  (ref) => ref.read(apiClientProvider).recordPayout,
+);

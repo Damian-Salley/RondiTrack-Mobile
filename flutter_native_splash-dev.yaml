@@ -1,0 +1,13 @@
+﻿flutter_native_splash:
+  android: true
+  ios: false
+  web: false
+  color: '#483682'
+  color_dark: '#483682'
+  image: assets/branding/dev.png
+  image_dark: assets/branding/dev.png
+  android_12:
+    color: '#483682'
+    color_dark: '#483682'
+    image: assets/branding/dev.png
+    image_dark: assets/branding/dev.png

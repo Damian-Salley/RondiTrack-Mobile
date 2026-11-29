@@ -1,25 +1,69 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ronditrack_mobile/app/app_theme.dart';
+import 'package:ronditrack_mobile/app/repository_mode.dart';
+import 'package:ronditrack_mobile/core/api_failure.dart';
 import 'package:ronditrack_mobile/core/money.dart';
 import 'package:ronditrack_mobile/core/state_message.dart';
 import 'package:ronditrack_mobile/core/view_state.dart';
 import 'package:ronditrack_mobile/features/payouts/domain/payout.dart';
 import 'package:ronditrack_mobile/features/payouts/domain/payout_repository.dart';
+import 'package:ronditrack_mobile/features/payouts/payout_providers.dart';
 import 'package:ronditrack_mobile/features/payouts/presentation/payout_provider.dart';
 import 'package:ronditrack_mobile/features/stokvels/domain/actions.dart';
 import 'package:ronditrack_mobile/features/stokvels/domain/models.dart';
 import 'package:ronditrack_mobile/features/stokvels/domain/status.dart';
 import 'package:ronditrack_mobile/features/stokvels/presentation/detail_provider.dart';
+import 'package:ronditrack_mobile/features/stokvels/stokvel_providers.dart';
 
-class PayoutScreen extends ConsumerWidget {
+class PayoutScreen extends ConsumerStatefulWidget {
   const new({required this.cycle, super.key});
   final PayoutCycle cycle;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PayoutScreen> createState() => _PayoutScreenState();
+}
+
+class _PayoutScreenState extends ConsumerState<PayoutScreen> {
+  bool _recording = false;
+  PayoutCycle get cycle => widget.cycle;
+
+  Future<void> _record() async {
+    if (_recording) return;
+    if (!ref.read(useApiProvider)) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Coming in Week 11.')));
+      return;
+    }
+    setState(() => _recording = true);
+    try {
+      await ref.read(recordPayoutProvider)(cycle.stokvelId, cycle.cycleId);
+      if (!mounted) return;
+      ref
+        ..invalidate(payoutsProvider(cycle))
+        ..invalidate(cycleDetailProvider(cycle.stokvelId, cycle.cycleId))
+        ..invalidate(detailProvider(cycle.stokvelId));
+    } on Object catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is ApiFailure ? error.message : 'Please try again.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _recording = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(payoutViewProvider(cycle));
-    final detail = ref.watch(detailProvider(cycle.stokvelId));
+    final api = ref.watch(useApiProvider);
+    final detail = api
+        ? ref.watch(cycleDetailProvider(cycle.stokvelId, cycle.cycleId))
+        : ref.watch(detailProvider(cycle.stokvelId));
     // AsyncValue can retain the previous persona during reload. Never use it.
     final current = detail.isLoading || detail.hasError ? null : detail.value;
     return Scaffold(
@@ -44,18 +88,26 @@ class PayoutScreen extends ConsumerWidget {
           children: [
             // Preserve response order, including unusual positions.
             for (final entry in value) _PayoutRow(entry: entry),
-            if (current != null && _canRecord(current))
+            if (current != null &&
+                (api
+                    ? _canRecordFromServer(current, value)
+                    : _canRecord(current)))
               OutlinedButton(
-                onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Coming in Week 11.')),
-                ),
-                child: const Text('Record payout'),
+                onPressed: _recording ? null : _record,
+                child: Text(_recording ? 'Recording payout…' : 'Record payout'),
               ),
           ],
         ),
       },
     );
   }
+
+  bool _canRecordFromServer(StokvelDetail detail, List<PayoutEntry> rows) =>
+      {
+        StokvelRole.treasurer,
+        StokvelRole.chairperson,
+      }.contains(detail.membership.role) &&
+      rows.any((row) => row.status == PayoutStatus.next);
 
   bool _canRecord(StokvelDetail detail) {
     if (detail.currentCycle?.id != cycle.cycleId) return false;

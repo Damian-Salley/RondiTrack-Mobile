@@ -14,6 +14,7 @@ import 'package:ronditrack_mobile/features/contributions/contribution_providers.
 import 'package:ronditrack_mobile/features/contributions/domain/payment_intent.dart';
 import 'package:ronditrack_mobile/features/contributions/presentation/contribution_list_screen.dart';
 import 'package:ronditrack_mobile/features/contributions/presentation/pay_form.dart';
+import 'package:ronditrack_mobile/features/contributions/presentation/proof_upload_screen.dart';
 import 'package:ronditrack_mobile/features/home/domain/home_entry.dart';
 import 'package:ronditrack_mobile/features/home/presentation/cached_home_provider.dart';
 import 'package:ronditrack_mobile/features/home/presentation/home_notifier.dart';
@@ -338,7 +339,7 @@ class _DetailBody extends ConsumerWidget {
                     action == StokvelAction.pay &&
                         (pending?.isNotEmpty ?? false)
                     ? null
-                    : () {
+                    : () async {
                         if (offline &&
                             action == StokvelAction.pay &&
                             cycle != null) {
@@ -358,6 +359,28 @@ class _DetailBody extends ConsumerWidget {
                           return;
                         }
                         if (useApi &&
+                            action == StokvelAction.uploadProof &&
+                            cycle != null) {
+                          final uploaded = await Navigator.push<bool>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ProofUploadScreen(
+                                target: (
+                                  stokvelId: detail.stokvel.id,
+                                  cycleId: cycle.id,
+                                  userId: detail.callerId,
+                                ),
+                              ),
+                            ),
+                          );
+                          if (uploaded == true && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Proof uploaded.')),
+                            );
+                          }
+                          return;
+                        }
+                        if (useApi &&
                             action == StokvelAction.closeCycle &&
                             cycle != null) {
                           ClosePreviewRoute(
@@ -365,6 +388,61 @@ class _DetailBody extends ConsumerWidget {
                             cycleId: '${cycle.id}',
                           ).go(context);
                           return;
+                        }
+                        if (useApi && cycle != null) {
+                          if (action == StokvelAction.recordPayout) {
+                            PayoutsRoute(
+                              id: '${detail.stokvel.id}',
+                              cycleId: '${cycle.id}',
+                            ).go(context);
+                            return;
+                          }
+                          if (action == StokvelAction.confirmContributions) {
+                            final member = await showDialog<Contribution>(
+                              context: context,
+                              builder: (context) => SimpleDialog(
+                                title: Text(strings.confirmContributions),
+                                children: [
+                                  for (final row in detail.contributions)
+                                    if (row.status == ContributionStatus.paid)
+                                      SimpleDialogOption(
+                                        onPressed: () =>
+                                            Navigator.pop(context, row),
+                                        child: Text(row.memberName),
+                                      ),
+                                ],
+                              ),
+                            );
+                            if (member == null || !context.mounted) return;
+                            try {
+                              await ref.read(confirmContributionProvider)((
+                                stokvelId: detail.stokvel.id,
+                                cycleId: cycle.id,
+                                userId: member.userId,
+                              ));
+                              if (!context.mounted) return;
+                              ref
+                                ..invalidate(
+                                  cycleDetailProvider(
+                                    detail.stokvel.id,
+                                    cycle.id,
+                                  ),
+                                )
+                                ..invalidate(detailProvider(detail.stokvel.id));
+                            } on Object catch (error) {
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    error is ApiFailure
+                                        ? error.message
+                                        : 'Please try again.',
+                                  ),
+                                ),
+                              );
+                            }
+                            return;
+                          }
                         }
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(content: Text(strings.comingSoon)),

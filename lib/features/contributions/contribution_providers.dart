@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:ronditrack_mobile/core/data/api_client.dart';
@@ -9,6 +11,7 @@ import 'package:ronditrack_mobile/features/contributions/data/payment_api.dart';
 import 'package:ronditrack_mobile/features/contributions/data/payment_outbox.dart';
 import 'package:ronditrack_mobile/features/contributions/data/payment_outbox_store.dart';
 import 'package:ronditrack_mobile/features/contributions/domain/contribution_page.dart';
+import 'package:ronditrack_mobile/features/contributions/data/proof_photo.dart';
 import 'package:ronditrack_mobile/features/contributions/domain/payment_intent.dart';
 
 final paymentOutboxStoreProvider = Provider<PaymentOutboxStore>(
@@ -47,4 +50,20 @@ contributionFilterOptionsProvider = FutureProvider.autoDispose
     .family<FilterOptions, int>(
       (ref, stokvelId) =>
           ref.watch(contributionHistoryProvider).options(stokvelId),
+    );
+
+final proofPickerProvider = Provider<ProofPicker>((_) => NativeProofPicker());
+
+final prepareProofProvider = Provider<Future<Uint8List> Function(Uint8List)>(
+  (_) => prepareProof,
+);
+
+final uploadProofProvider =
+    Provider<Future<void> Function(PaymentTarget, Uint8List)>(
+      (ref) => ref.read(apiClientProvider).uploadProof,
+    );
+
+final confirmContributionProvider =
+    Provider<Future<void> Function(PaymentTarget)>(
+      (ref) => ref.read(apiClientProvider).confirmContribution,
     );

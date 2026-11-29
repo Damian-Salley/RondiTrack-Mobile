@@ -48,3 +48,10 @@ app.*.map.json
 .widget_preview/
 
 **/failures/
+
+config/firebase.*.json
+!config/firebase.example.json
+
+android/key.properties
+*.jks
+*.keystore

@@ -6,6 +6,7 @@ import 'package:ronditrack_mobile/core/api_failure.dart';
 import 'package:ronditrack_mobile/core/data/map_api_failure.dart';
 import 'package:ronditrack_mobile/core/data/offline_database.dart';
 import 'package:ronditrack_mobile/core/offline_mode.dart';
+import 'package:ronditrack_mobile/core/push.dart';
 import 'package:ronditrack_mobile/features/session/data/session_api.dart';
 import 'package:ronditrack_mobile/features/session/data/session_dependencies.dart';
 import 'package:ronditrack_mobile/features/session/domain/persona.dart';
@@ -186,6 +187,8 @@ class Auth extends Notifier<AuthState> {
   }
 
   Future<void> _signOut(bool notifyServer) async {
+    final beforeSignOut = ref.read(beforeSignOutProvider);
+    if (beforeSignOut != null) await bestEffortPush(beforeSignOut);
     final generation = ++_generation;
     _credentials = null;
     final token = _refreshToken;

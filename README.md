@@ -1379,3 +1379,109 @@ removed and the API correlation ID is retained. A real event and screenshot
 will be collected separately when the private Sentry project is available.
 
 [Assignment 12.1 evidence](docs/evidence/assignment-12.1/README.md)
+
+## Notifications
+
+1. Only a successful treasurer confirmation sends a push. After the transaction commits, the API addresses the installations currently owned by the member whose contribution changed. Closing a cycle and recording a payout send no push.
+2. The following fields can be exposed on a lock screen, to Firebase while delivering a push, or through device diagnostics. Keep all fields out of application logs.
+
+   | Field | Value |
+   | --- | --- |
+   | Title | RondiTrack |
+   | Body | There’s an update on your stokvel. |
+   | Data `type` | `cycle_update` |
+   | Data `stokvelId` | Decimal stokvel ID |
+   | Data `cycleId` | Decimal cycle ID |
+
+3. In the foreground a valid push refreshes the cycle and displays a local notification. Background taps navigate to the cycle. A closed app uses the validated address before its first frame. Signed-out members sign in and resume that address. A signed-in non-member receives the API’s not-found response. Every view fetches data using the existing session rules.
+4. After the first successful payment, ask “Would you like RondiTrack to let you know when the treasurer confirms a payment?” Only Yes opens the Android dialog. Not now and Android’s Don’t allow both leave the app working normally. Store the decision per installation across sign-out. The app never prompts again, including after a second Android refusal through another system-initiated request.
+5. The existing authenticated multipart `file` endpoint accepts 1–5,242,880 bytes and detects JPEG, PNG or PDF by signature. The payer uploads their own proof in an active cycle. The uploader and stokvel treasurer can read it. The app uses JPEG, bakes orientation, caps the longest side at 1,600 pixels, clears all EXIF including GPS, and tries qualities 88, 75, 60 and 45 on an isolate. If still too large, show a clear error.
+
+For a Firebase-enabled run, pass the ordinary flavour configuration first, then pass your ignored `config/firebase.<flavour>.json` as a second `--dart-define-from-file`. The four values are `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_MESSAGING_SENDER_ID` and `FIREBASE_PROJECT_ID`. Leaving out all four disables push. Supplying only some is a startup error.
+
+## Releases
+
+6. GitHub Actions configuration for tagged releases:
+
+   | Name | Storage | Purpose |
+   | --- | --- | --- |
+   | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` | GitHub secrets | Upload signing; store the original keystore outside the repo and its password in a password manager |
+   | `FIREBASE_DEV_CONFIG`, `FIREBASE_STAGING_CONFIG`, `FIREBASE_PROD_CONFIG` | GitHub secrets | Flavour configuration JSON |
+   | `FIREBASE_DISTRIBUTION_SERVICE_ACCOUNT` | GitHub secret | App Distribution authentication |
+   | `SENTRY_AUTH_TOKEN` | GitHub secret | Symbol upload |
+   | `ANDROID_KEY_ALIAS`, `ANDROID_UPLOAD_CERT_SHA256` | GitHub variables | Select upload key and verify signing |
+   | `STAGING_API_BASE_URL`, `PROD_API_BASE_URL`, `STAGING_SENTRY_DSN`, `PROD_SENTRY_DSN` | GitHub variables | Build-time endpoints and telemetry settings |
+   | `SENTRY_ORG`, `SENTRY_PROJECT`, `FIREBASE_STAGING_APP_ID` | GitHub variables | Upload destinations |
+   | `testers` | Workflow setting | Firebase App Distribution group |
+
+   Decode credentials under the runner’s temporary directory. For local release signing, use ignored `android/key.properties` pointing to the external upload keystore. The API’s separate Firebase sender key lives outside tracked files and is mounted read-only in the container.
+7. Tag `vX.Y.Z` supplies the version name and the GitHub run number supplies the build number. For a local reproduction use that same CI run number. Android rejects a lower number with `INSTALL_FAILED_VERSION_DOWNGRADE`. Reviewers accept the Firebase App Distribution email, install the staging APK and sign in with a synthetic account.
+8. Use an authorized Cloudflare quick tunnel to a dedicated local staging API with synthetic data. Set `STAGING_API_BASE_URL` to the resulting HTTPS address. It changes on restart, which requires a new staging build. Trust forwarded headers only from the local tunnel proxy and use the forwarded client address for rate limiting. Configure a higher staging sign-in limit when a classroom shares one public address.
+
+## What isn't tested
+
+9. CI can test notification payloads, routes, session behavior and build integrity with doubles. A real push, private lock-screen display and closed-app tap require a staging Android device. Side-by-side installation and a reviewer sign-in require a second phone and App Distribution invitation. iOS push and store delivery need provisioned devices and developer accounts, so their distribution steps are documented below.
+
+## The stores
+
+Use a production app bundle with Google Play’s internal testing track. With Play App Signing, Google holds the app signing key and uses it to sign builds delivered to users. If the upload key is lost, request an upload-key reset. Existing installs can still receive updates signed by the same app signing key. On iOS, enroll in the Apple Developer Program, configure the app identifier, signing certificate and provisioning profile, set up APNs for push and distribute a signed build through TestFlight for testers.
+
+## Decisions
+
+Use a dedicated `stokvel_updates` channel with private lock-screen visibility, a 1,600-pixel JPEG with qualities 88/75/60/45, and a quick tunnel for synthetic staging. Record any necessary dependency overrides and their removal dates after lockfile resolution.
+
+### Compulsory implementation order
+
+- [ ] Backend device ownership, authorization, post-commit sender, credential fallback, proof contract verification and tests.
+- [ ] Backend OpenAPI export and mobile contract verification.
+- [ ] Mobile Firebase adapter, registration, session lifecycle, tap routing, permissions and tests.
+- [ ] Camera and picker, image compression and GPS removal, multipart upload and tests.
+- [ ] Flavour branding, installed version and dependency-age verification.
+- [ ] Signing, tagged releases, symbols, distribution workflow and history audits.
+- [ ] Test suites, deliberate failures, screenshots, reviewer verification and Demo Day recording.
+- [ ] Cross-linked draft pull requests and hosted CI on final commits.
+
+Run a local reproduction from the tagged checkout with
+`powershell -File tool/release.ps1 -Tag vX.Y.Z -BuildNumber <GitHub run number>`
+or `pwsh` on Linux. Supply the API, optional DSNs and certificate fingerprint in
+the environment. Set `storeFile` to the external keystore’s absolute path,
+`storePassword` and `keyPassword` to its password (identical for PKCS12), and
+`keyAlias` to the signing alias in ignored `android/key.properties`. CI sets
+`RONDITRACK_KEY_PROPERTIES` and `RONDITRACK_FIREBASE_DIR` to its disposable files.
+Verified outputs are under `build/assignment-12.2-release`. Keep the symbols
+and map for each flavour and version. The Sentry name is
+`<Android application ID>@<version>+<build number>` with the build number as dist.
+
+The 187 hosted packages in the resolved lockfile met the 14-day cutoff on
+2026-11-29. See the [dependency audit](docs/evidence/assignment-12.2/dependency-age.txt).
+The earlier FlutterFire transitive versions are pinned until 2026-11-30
+(`_flutterfire_internals`, `firebase_core_platform_interface`, `firebase_core_web`,
+`firebase_messaging_platform_interface`, and `firebase_messaging_web`).
+`dbus` and `image_picker_ios` are held until 2026-12-03. The four existing
+Assignment 12.1 overrides for `jni`, `jni_flutter`, `material_ui`, and
+`shared_preferences_android`, and the 12.1 `cli_util` pin should be rechecked
+2026-12-04. Remove each only after a clean resolution and a passing age audit.
+
+Regenerate the Android branding with `dart run tool/generate_branding.dart`,
+`dart run flutter_launcher_icons` and
+`dart run flutter_native_splash:create --flavors dev,staging,prod`.
+The three launcher marks distinguish the flavours by colour and by dot count.
+
+### Demo Day
+
+Use two synthetic staging members and a treasurer with an active cycle.
+Install the tagged APK from App Distribution, with notification permission
+accepted after the first payment. Record a payment online, then record a second
+payment offline and reconnect to sync the outbox. Take a photo for one payment.
+On the member device, return to the launcher and use
+`adb shell am kill za.co.damiansalley.ronditrack_mobile.staging` to close the
+process while keeping its notifications. On the treasurer device, confirm
+each paid row, preview and confirm the close, then record its payout from the
+cycle’s payouts screen. Capture the generic notification and tap it on the
+member device. Verify the cycle reloads and shows the member’s confirmed
+contribution. Show the installed version in Profile and redact synthetic
+sign-in credentials from the recording.
+
+Publishing the tunnel, tagging a real release and sending App Distribution
+invitations require the staging configuration and authorization. See the
+[evidence tracker](docs/evidence/assignment-12.2/README.md).

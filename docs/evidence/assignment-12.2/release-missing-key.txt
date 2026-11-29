@@ -1,0 +1,5 @@
+﻿Release refused. Upload signing key.properties is missing.
++     throw 'Release refused. Upload signing key.properties is missing. ...
+    + CategoryInfo          : OperationStopped: (Release refused...ies is missing.:String) [], RuntimeException
+    + FullyQualifiedErrorId : Release refused. Upload signing key.properties is missing.
+Exit code: 1

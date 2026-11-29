@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ronditrack_mobile/app/auth_redirect.dart';
 import 'package:ronditrack_mobile/core/breakpoints.dart';
+import 'package:ronditrack_mobile/core/push.dart';
 import 'package:ronditrack_mobile/features/activity/activity_screen.dart';
 import 'package:ronditrack_mobile/features/home/presentation/home_screen.dart';
 import 'package:ronditrack_mobile/features/payouts/presentation/payout_screen.dart';
@@ -24,6 +25,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref
     ..listen(authProvider, (_, _) => refresh.value++)
     ..listen(joinAttemptsProvider, (_, _) {});
+  final pushRoute = ref.watch(initialPushRouteProvider);
   final router = GoRouter(
     routes: [
       ...$appRoutes,
@@ -36,7 +38,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/restore', builder: (_, _) => const RestoreScreen()),
     ],
-    initialLocation: const HomeRoute().location,
+    initialLocation: pushRoute ?? const HomeRoute().location,
+    overridePlatformDefaultLocation: pushRoute != null,
     refreshListenable: refresh,
     redirect: (_, state) => authRedirect(ref.read(authProvider), state.uri),
     errorBuilder: (context, _) =>
