@@ -1,4 +1,4 @@
-﻿name: Mobile checks
+name: Mobile checks
 
 on:
   pull_request:
@@ -97,6 +97,12 @@ jobs:
             flutter test integration_test --flavor dev --dart-define-from-file=config/dev.json
             flutter test integration_test --flavor dev --dart-define-from-file=config/dev.json
             flutter drive --debug -d emulator-5554 --flavor dev --dart-define-from-file=config/dev.json --dart-define=CAPTURE_ANDROID_SCREENSHOT=true --driver=integration_test/screenshot_driver.dart --target=integration_test/contribution_test.dart
+            bash tool/capture_android_flavours.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: assignment-12.2-android
+          path: docs/evidence/assignment-12.2/android/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: assignment-12.1-android

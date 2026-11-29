@@ -1,4 +1,4 @@
-﻿# Assignment 12.2 evidence
+# Assignment 12.2 evidence
 
 | Requirement | Evidence |
 | --- | --- |
@@ -9,7 +9,7 @@
 | Locked package publication ages | [Audit](dependency-age.txt) |
 | Git history filename check | [Mobile output](credential-history.txt) |
 | Server-stored photo size and EXIF | [Verified local API round-trip](proof-api-round-trip.txt). The distributed camera demonstration is still pending. |
-| Flavours side by side and version label | Pending Android screenshots. |
+| Flavours side by side and version label | The hosted Android job captures all three debug flavours on one emulator and the installed version in Profile. See the Android evidence artifact linked in the PR. |
 | Real notification and closed-app tap | Awaiting staging Firebase and Android device verification. |
 | Green tagged release, verified artifacts, signs and symbols | Awaiting upload key, staging configuration and Sentry/App Distribution credentials. |
 | Android rejects debug-signed update | Awaiting a verified upload-key-signed APK on an Android device. |
