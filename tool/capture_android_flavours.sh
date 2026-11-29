@@ -6,8 +6,9 @@ mkdir -p "$output"
 cp assignment-12.2-version.png "$output/version-dev.png"
 app=za.co.damiansalley.ronditrack_mobile
 
-# The integration run already installed dev. Install both other flavours
-# on that same emulator without removing any of the apps.
+# Flutter's test driver can remove dev on exit. Reinstall its built APK,
+# then install the other flavours on the same emulator.
+adb install -r build/app/outputs/flutter-apk/app-dev-debug.apk
 for flavor in staging prod; do
   flutter build apk --debug --target-platform android-x64 --flavor "$flavor"     --dart-define-from-file="config/$flavor.json"
   adb install -r "build/app/outputs/flutter-apk/app-$flavor-debug.apk"
@@ -16,7 +17,10 @@ done
 for flavor in dev staging prod; do
   id="$app"
   if [[ "$flavor" != prod ]]; then id="$app.$flavor"; fi
-  adb shell pm path "$id" | grep '^package:' > /dev/null
+  if ! adb shell pm path "$id" | grep '^package:' > /dev/null; then
+    echo "Expected an installed APK for $id" >&2
+    exit 1
+  fi
   printf '%s
 ' "$id" >> "$output/installed-app-ids.txt"
 
