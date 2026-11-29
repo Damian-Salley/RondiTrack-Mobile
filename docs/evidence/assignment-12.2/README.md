@@ -8,7 +8,7 @@
 | Release script missing signing file | [Refusal output](release-missing-key.txt) |
 | Locked package publication ages | [Audit](dependency-age.txt) |
 | Git history filename check | [Mobile output](credential-history.txt) |
-| Server-stored photo size and EXIF | Awaiting a captured upload and download from the staging journey. |
+| Server-stored photo size and EXIF | [Verified local API round-trip](proof-api-round-trip.txt). The distributed camera demonstration is still pending. |
 | Flavours side by side and version label | Pending Android screenshots. |
 | Real notification and closed-app tap | Awaiting staging Firebase and Android device verification. |
 | Green tagged release, verified artifacts, signs and symbols | Awaiting upload key, staging configuration and Sentry/App Distribution credentials. |

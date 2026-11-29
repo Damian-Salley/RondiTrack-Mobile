@@ -86,8 +86,13 @@ class PushRegistration {
     final epoch = _epoch;
     final id = _id;
     _pending = _pending.then((_) async {
-      if (!_active || epoch != _epoch || id == null || id == _sent || id != _id)
+      if (!_active ||
+          epoch != _epoch ||
+          id == null ||
+          id == _sent ||
+          id != _id) {
         return;
+      }
       final sent = await bestEffortPush(() async {
         await register(id);
         return true;

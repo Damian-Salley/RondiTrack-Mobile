@@ -1,9 +1,17 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:ronditrack_mobile/app/installed_version.dart';
+import 'package:ronditrack_mobile/core/api_failure.dart';
 import 'package:ronditrack_mobile/core/push.dart';
+import 'package:ronditrack_mobile/features/contributions/contribution_providers.dart';
 import 'package:ronditrack_mobile/features/contributions/data/proof_photo.dart';
+import 'package:ronditrack_mobile/features/contributions/presentation/proof_upload_screen.dart';
 
 void main() {
   test('push routes accept only the known type and plain positive IDs', () {
@@ -43,6 +51,46 @@ void main() {
     },
   );
 
+  testWidgets('proof upload disables both sources while the request runs', (
+    tester,
+  ) async {
+    final pending = Completer<void>();
+    final picker = _TestPicker();
+    var uploads = 0;
+    const target = (stokvelId: 1, cycleId: 42, userId: 7);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          proofPickerProvider.overrideWithValue(picker),
+          prepareProofProvider.overrideWithValue((bytes) async => bytes),
+          uploadProofProvider.overrideWithValue((payment, jpeg) async {
+            expect(payment, target);
+            expect(jpeg, [1, 2, 3]);
+            uploads++;
+            await pending.future;
+          }),
+        ],
+        child: const MaterialApp(home: ProofUploadScreen(target: target)),
+      ),
+    );
+    await tester.tap(find.text('Take a photo'));
+    await tester.pump();
+    expect(picker.usedCamera, isTrue);
+    expect(find.text('Uploading proof…'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    expect(
+      tester.widget<OutlinedButton>(find.byType(OutlinedButton)).onPressed,
+      isNull,
+    );
+    expect(uploads, 1);
+    pending.completeError(const OfflineFailure());
+    await tester.pumpAndSettle();
+    expect(find.text(const OfflineFailure().message), findsOneWidget);
+  });
+
   test('installed version shows the build number and flavour', () {
     final package = PackageInfo(
       appName: 'RondiTrack Staging',
@@ -56,4 +104,14 @@ void main() {
     );
     expect(sentryRelease(package), '${package.packageName}@1.4.0+37');
   });
+}
+
+class _TestPicker implements ProofPicker {
+  bool usedCamera = false;
+
+  @override
+  Future<Uint8List?> pick({required bool camera}) async {
+    usedCamera = camera;
+    return Uint8List.fromList([1, 2, 3]);
+  }
 }

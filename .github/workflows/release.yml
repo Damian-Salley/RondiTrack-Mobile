@@ -96,7 +96,7 @@ jobs:
             export SENTRY_RELEASE="$app_id@${GITHUB_REF_NAME#v}+$SENTRY_DIST"
             root="build/assignment-12.2-release/$flavor"
             dart run sentry_dart_plugin --sentry-define="symbols_path=$root/symbols" \
-              --sentry-define="dart_symbol_map_path=$root/obfuscation-map.json"
+              --sentry-define="build_path=$root/symbols" --sentry-define="dart_symbol_map_path=$root/obfuscation-map.json"
           done
       - name: Distribute verified staging APK to testers
         env:

@@ -1,0 +1,14 @@
+﻿Local verification using Flutter, the authenticated ASP.NET API and isolated PostgreSQL.
+Synthetic fixture prepared by the app image encoder. This test did not use a phone camera or a distributed build.
+
+Shell: Synthetic GPS-tagged input: 111578 bytes.
+Shell: App-prepared JPEG: 72206 bytes. Decoded EXIF is empty.
+
+POST proof: 200
+GET proof: 200
+Server round-trip JPEG: 72206 bytes, image/jpeg
+Exact byte match with Flutter output: yes
+EXIF header in downloaded bytes: absent
+Another member's download: 404
+
+Flutter fixture test passed. Backend round-trip integration test passed.
