@@ -1,4 +1,4 @@
-name: Signed Android release
+﻿name: Signed Android release
 
 on:
   push:
@@ -28,10 +28,11 @@ jobs:
         with:
           flutter-version: '3.47.7'
           cache: true
-      - name: Install Android build tools and resolve dependencies
-        run: |
-          sdkmanager 'platforms;android-37.0'
-          flutter pub get --enforce-lockfile
+      - name: Set up Android SDK 37
+        uses: android-actions/setup-android@v3.2.2
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;37.0.0
+      - run: flutter pub get --enforce-lockfile
       - name: Build and verify signed releases
         shell: bash
         env:
