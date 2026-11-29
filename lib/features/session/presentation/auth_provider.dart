@@ -34,6 +34,16 @@ final class Restoring extends AuthState {
 
 final authProvider = NotifierProvider<Auth, AuthState>(Auth.new);
 
+void registerPushOnSignIn(
+  ProviderContainer container,
+  PushRegistration registration,
+) {
+  // The same signed-in transition covers login, refresh and offline restore.
+  container.listen(authProvider, (previous, next) {
+    if (next is SignedIn && previous is! SignedIn) registration.signIn();
+  }, fireImmediately: true);
+}
+
 class Auth extends Notifier<AuthState> {
   static const refreshMargin = Duration(seconds: 30);
 

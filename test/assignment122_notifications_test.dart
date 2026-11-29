@@ -1,11 +1,13 @@
-﻿import 'dart:async';
+import 'dart:async';
 
+import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:ronditrack_mobile/app/provider_retry.dart';
 import 'package:ronditrack_mobile/app/ronditrack_app.dart';
 import 'package:ronditrack_mobile/app/router.dart';
+import 'package:ronditrack_mobile/core/data/offline_database.dart';
 import 'package:ronditrack_mobile/core/money.dart';
 import 'package:ronditrack_mobile/core/offline_mode.dart';
 import 'package:ronditrack_mobile/core/push.dart';
@@ -13,12 +15,88 @@ import 'package:ronditrack_mobile/features/contributions/contribution_providers.
 import 'package:ronditrack_mobile/features/contributions/domain/payment_intent.dart';
 import 'package:ronditrack_mobile/features/session/domain/persona.dart';
 import 'package:ronditrack_mobile/features/session/presentation/auth_provider.dart';
+import 'package:ronditrack_mobile/features/stokvels/stokvel_providers.dart';
 import 'package:ronditrack_mobile/l10n/language_preference.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/session_fixture.dart';
 
 const _data = {'type': 'cycle_update', 'stokvelId': '1', 'cycleId': '101'};
 
 void main() {
+  for (final entry in ['sign-in', 'restored', 'offline']) {
+    test('signed-in $entry registers the installation', () async {
+      final offline = entry == 'offline';
+      final db = offline ? OfflineDatabase(NativeDatabase.memory()) : null;
+      if (db != null) addTearDown(db.close);
+      final fixture =
+          SessionFixture(
+              stored: entry == 'sign-in' ? null : 'saved',
+              overrides: [
+                if (db != null) ...[
+                  offlineStorageEnabledProvider.overrideWithValue(true),
+                  offlineDatabaseProvider.overrideWithValue(db),
+                ],
+              ],
+            )
+            ..refreshToken = 'saved'
+            ..offline = offline;
+      addTearDown(fixture.dispose);
+      final platform = _FakePush();
+      addTearDown(platform.close);
+      final attempts = <String>[];
+      final registration = PushRegistration(
+        platform,
+        register: (id) async => attempts.add(id),
+        unregister: (_) async {},
+      );
+      addTearDown(registration.signOut);
+      registerPushOnSignIn(fixture.container, registration);
+      await fixture.settled();
+      if (entry == 'sign-in') {
+        expect(
+          await fixture.auth.signIn('fixture@example.invalid', sampleInput),
+          isTrue,
+        );
+      }
+      expect(fixture.state, isA<SignedIn>());
+      expect(platform.registrationRequests, 1);
+      if (offline) expect(fixture.auth.accessToken(), isNull);
+      platform.ids.add('installation');
+      await Future<void>.delayed(Duration.zero);
+      expect(attempts, ['installation']);
+    });
+  }
+
+  test(
+    'API unregistration runs while sign-out still has its access token',
+    () async {
+      final removing = Completer<void>();
+      late final SessionFixture fixture;
+      fixture = SessionFixture(
+        overrides: [
+          beforeSignOutProvider.overrideWithValue(() async {
+            expect(fixture.auth.accessToken(), isNotNull);
+            await removing.future;
+          }),
+        ],
+      );
+      addTearDown(fixture.dispose);
+      await fixture.settled();
+      expect(
+        await fixture.auth.signIn('fixture@example.invalid', sampleInput),
+        isTrue,
+      );
+      final signOut = fixture.auth.signOut();
+      expect(fixture.state, isA<SignedIn>());
+      expect(fixture.auth.accessToken(), isNotNull);
+      removing.complete();
+      await signOut;
+      expect(fixture.state, isA<SignedOut>());
+      expect(fixture.auth.accessToken(), isNull);
+    },
+  );
+
   for (final persona in [Persona.demo, null, Persona.newcomer]) {
     testWidgets('cold notification launch for $persona', (tester) async {
       final route = pushRoute(_data)!;
@@ -57,6 +135,45 @@ void main() {
     });
   }
 
+  testWidgets('foreground shows and refreshes, background tap opens cycle', (
+    tester,
+  ) async {
+    final platform = _FakePush();
+    addTearDown(platform.close);
+    var refreshes = 0;
+    final container = ProviderContainer(
+      retry: appRetry,
+      overrides: [
+        pushPlatformProvider.overrideWithValue(platform),
+        cycleDetailProvider(1, 101).overrideWith((_) async {
+          refreshes++;
+          return null;
+        }),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container.read(authProvider.notifier).signIn(Persona.demo.email);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const RondiTrackApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final router = container.read(routerProvider);
+    platform.messages.add(_data);
+    await tester.pumpAndSettle();
+    expect(platform.shown, ['/stokvels/1/cycles/101']);
+    expect(refreshes, 1);
+    expect(router.routeInformationProvider.value.uri.path, '/home');
+    platform.opened.add(_data);
+    await tester.pumpAndSettle();
+    expect(
+      router.routeInformationProvider.value.uri.path,
+      '/stokvels/1/cycles/101',
+    );
+  });
+
   for (final enabled in [true, false]) {
     testWidgets('permission prompt waits for payment, push enabled=$enabled', (
       tester,
@@ -71,7 +188,7 @@ void main() {
       });
       final notices = StreamController<PaymentNotice>.broadcast();
       addTearDown(notices.close);
-      addTearDown(platform.ids.close);
+      addTearDown(platform.close);
       final container = ProviderContainer(
         retry: appRetry,
         overrides: [
@@ -126,7 +243,7 @@ void main() {
     'registration resends a new ID and signs out after API removal',
     () async {
       final platform = _FakePush();
-      addTearDown(platform.ids.close);
+      addTearDown(platform.close);
       final events = <String>[];
       final registration = PushRegistration(
         platform,
@@ -152,7 +269,7 @@ void main() {
 
   test('offline API and Firebase failures still allow sign-out', () async {
     final platform = _FakePush(fail: true);
-    addTearDown(platform.ids.close);
+    addTearDown(platform.close);
     final registration = PushRegistration(
       platform,
       register: (_) async => throw StateError('Offline'),
@@ -172,18 +289,29 @@ class _FakePush implements PushPlatform {
 
   final bool fail;
   int permissionRequests = 0;
+  int registrationRequests = 0;
   final ids = StreamController<String>.broadcast();
+  final opened = StreamController<Map<String, Object?>>.broadcast();
+  final messages = StreamController<Map<String, Object?>>.broadcast();
+  final shown = <String>[];
+
+  Future<void> close() async {
+    await ids.close();
+    await opened.close();
+    await messages.close();
+  }
 
   @override
   Stream<String> get installations => ids.stream;
   @override
-  Stream<Map<String, Object?>> get taps => const Stream.empty();
+  Stream<Map<String, Object?>> get taps => opened.stream;
   @override
-  Stream<Map<String, Object?>> get foreground => const Stream.empty();
+  Stream<Map<String, Object?>> get foreground => messages.stream;
   @override
   Future<Map<String, Object?>?> initialTap() async => null;
   @override
   Future<void> register() async {
+    registrationRequests++;
     if (fail) throw StateError('Offline');
   }
 
@@ -194,5 +322,5 @@ class _FakePush implements PushPlatform {
   @override
   Future<void> clear() async {}
   @override
-  Future<void> show(String route) async {}
+  Future<void> show(String route) async => shown.add(route);
 }

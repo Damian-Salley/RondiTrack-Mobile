@@ -68,11 +68,7 @@ Future<void> main() async {
     ],
   );
   void start() {
-    if (registration != null) {
-      container.listen(authProvider, (previous, next) {
-        if (next is SignedIn && previous is! SignedIn) registration.signIn();
-      }, fireImmediately: true);
-    }
+    if (registration != null) registerPushOnSignIn(container, registration);
     runApp(
       UncontrolledProviderScope(
         container: container,
