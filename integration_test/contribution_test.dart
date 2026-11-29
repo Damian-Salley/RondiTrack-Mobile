@@ -1,4 +1,4 @@
-import 'package:drift/native.dart';
+﻿import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -157,7 +157,7 @@ void main() {
       await tester.pump();
       await binding.takeScreenshot('assignment-12.1-contribution');
 
-      // Read the package installed on the emulator, then show its Profile label.
+      // Show the installed package version in Profile.
       final info = await PackageInfo.fromPlatform();
       expect(info.packageName, 'za.co.damiansalley.ronditrack_mobile.dev');
       container.read(routerProvider).go(const ProfileRoute().location);
