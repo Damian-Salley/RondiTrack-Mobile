@@ -1,6 +1,5 @@
-import 'dart:async';
+﻿import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -166,7 +165,7 @@ void main() {
   });
 }
 
-class _Preferences extends Mock implements SharedPreferencesAsync {}
+class _Preferences extends Mock implements SharedPreferencesAsync;
 
 class _FakePush implements PushPlatform {
   new({this.fail = false});

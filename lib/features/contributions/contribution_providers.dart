@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+﻿import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -10,8 +10,8 @@ import 'package:ronditrack_mobile/features/contributions/data/contribution_histo
 import 'package:ronditrack_mobile/features/contributions/data/payment_api.dart';
 import 'package:ronditrack_mobile/features/contributions/data/payment_outbox.dart';
 import 'package:ronditrack_mobile/features/contributions/data/payment_outbox_store.dart';
-import 'package:ronditrack_mobile/features/contributions/domain/contribution_page.dart';
 import 'package:ronditrack_mobile/features/contributions/data/proof_photo.dart';
+import 'package:ronditrack_mobile/features/contributions/domain/contribution_page.dart';
 import 'package:ronditrack_mobile/features/contributions/domain/payment_intent.dart';
 
 final paymentOutboxStoreProvider = Provider<PaymentOutboxStore>(
