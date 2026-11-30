@@ -86,18 +86,27 @@ try {
             'build/app/outputs/bundle/prodRelease/app-prod-release.aab'
         }
         if ($isStaging) {
-            $certificate = & $apksigner.FullName verify --print-certs $binary
+            $certificate = & $apksigner.FullName verify --print-certs-pem $binary
             if ($LASTEXITCODE -ne 0) { throw 'Staging APK signature verification failed.' }
-            $matchesFound = [regex]::Matches(($certificate -join "`n"), '(?im)^Signer #\d+ certificate SHA-256 digest:\s*([0-9a-f]{64})\s*$')
         } else {
             & jarsigner -verify $binary | Out-Null
             if ($LASTEXITCODE -ne 0) { throw 'Production app bundle signature verification failed.' }
-            $certificate = & keytool '-J-Duser.language=en' -printcert -jarfile $binary
+            $certificate = & keytool -printcert -rfc -jarfile $binary
             if ($LASTEXITCODE -ne 0) { throw 'Could not read the production app bundle certificate.' }
-            $matchesFound = [regex]::Matches(($certificate -join "`n"), '(?im)^\s*SHA256:\s*([0-9a-f:]{64,95})\s*$')
         }
-        if ($matchesFound.Count -ne 1 -or ($matchesFound[0].Groups[1].Value -replace ':', '').ToLowerInvariant() -ne $expected) {
-            throw "Release refused. $flavor was signed with an unexpected certificate."
+        # Hash the verified DER certificate to avoid relying on SDK digest display formats.
+        $certificates = [regex]::Matches(
+            ($certificate -join "`n"), '-----BEGIN CERTIFICATE-----\s+([A-Za-z0-9+/=\s]+?)-----END CERTIFICATE-----'
+        )
+        if ($certificates.Count -ne 1) {
+            throw "Release refused. Expected one $flavor signing certificate and found $($certificates.Count)."
+        }
+        $der = [Convert]::FromBase64String($certificates[0].Groups[1].Value)
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try { $actual = [BitConverter]::ToString($sha.ComputeHash($der)).Replace('-', '').ToLowerInvariant() }
+        finally { $sha.Dispose() }
+        if ($actual -ne $expected) {
+            throw "Release refused. $flavor signer SHA-256 ($actual) differs from the configured upload fingerprint."
         }
         if (-not (Test-Path $map) -or -not (Get-ChildItem $symbols -Filter '*.symbols')) {
             throw "Release refused. $flavor is missing its obfuscation map or symbols."
