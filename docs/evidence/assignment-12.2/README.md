@@ -14,4 +14,4 @@
 | Green tagged release, verified artifacts, signs and symbols | Awaiting upload key, staging configuration and Sentry/App Distribution credentials. |
 | Android rejects debug-signed update | Awaiting a verified upload-key-signed APK on an Android device. |
 | Reviewer email installation and sign-in | Awaiting authorized distribution and reviewer confirmation. |
-| Staging Demo Day recording | Awaiting the distributed staging APK and HTTPS staging configuration. |
+| Staging Demo Day recording | Outstanding manual evidence. Damian will record the Demo Day journey later using the distributed staging APK and synthetic data. |
