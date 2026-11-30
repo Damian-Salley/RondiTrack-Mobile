@@ -1,0 +1,130 @@
+name: Signed Android release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    env:
+      ANDROID_UPLOAD_CERT_SHA256: ${{ vars.ANDROID_UPLOAD_CERT_SHA256 }}
+      STAGING_API_BASE_URL: ${{ vars.STAGING_API_BASE_URL }}
+      PROD_API_BASE_URL: ${{ vars.PROD_API_BASE_URL }}
+      STAGING_SENTRY_DSN: ${{ vars.STAGING_SENTRY_DSN }}
+      PROD_SENTRY_DSN: ${{ vars.PROD_SENTRY_DSN }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2.21.0
+        with:
+          flutter-version: '3.47.7'
+          cache: true
+      - name: Set up Android SDK 37
+        uses: android-actions/setup-android@v3.2.2
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;37.0.0
+      - run: flutter pub get --enforce-lockfile
+      - name: Build and verify signed releases
+        shell: bash
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS }}
+          DEV_FIREBASE: ${{ secrets.FIREBASE_DEV_CONFIG }}
+          STAGING_FIREBASE: ${{ secrets.FIREBASE_STAGING_CONFIG }}
+          PROD_FIREBASE: ${{ secrets.FIREBASE_PROD_CONFIG }}
+        run: |
+          set -euo pipefail
+          umask 077
+          for name in KEYSTORE STORE_PASSWORD KEY_ALIAS DEV_FIREBASE STAGING_FIREBASE PROD_FIREBASE; do
+            [[ -n "${!name}" ]] || { echo "::error::Missing configuration $name"; exit 1; }
+          done
+          keydir="$(mktemp -d "$RUNNER_TEMP/ronditrack-signing.XXXXXXXX")"
+          trap 'rm -rf -- "$keydir"' EXIT
+          printf '%s' "$KEYSTORE" | base64 --decode > "$keydir/upload.p12"
+          export RONDITRACK_KEY_PROPERTIES="$keydir/key.properties"
+          export RONDITRACK_FIREBASE_DIR="$keydir"
+          python3 - "$keydir" <<'PY'
+          import os
+          import sys
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          def escaped(value):
+              return ''.join(f'\\u{ord(char):04x}' if char == '\\' or ord(char) < 32 or ord(char) > 126 else '\\ ' if char == ' ' else char for char in value)
+          fields = {'storeFile': str(root / 'upload.p12'), 'storePassword': os.environ['STORE_PASSWORD'],
+                    'keyPassword': os.environ['STORE_PASSWORD'], 'keyAlias': os.environ['KEY_ALIAS']}
+          (root / 'key.properties').write_text(''.join(f'{name}={escaped(value)}\n' for name, value in fields.items()), encoding='ascii')
+          for flavor in ('dev', 'staging', 'prod'):
+              (root / f'firebase.{flavor}.json').write_text(os.environ[f'{flavor.upper()}_FIREBASE'], encoding='utf-8')
+          PY
+          unset KEYSTORE STORE_PASSWORD DEV_FIREBASE STAGING_FIREBASE PROD_FIREBASE
+          pwsh -NoProfile -File tool/release.ps1
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: android-builds-${{ github.ref_name }}
+          path: |
+            build/assignment-12.2-release/staging/*.apk
+            build/assignment-12.2-release/prod/*.aab
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: android-symbols-${{ github.ref_name }}
+          path: |
+            build/assignment-12.2-release/*/symbols/*.symbols
+            build/assignment-12.2-release/*/obfuscation-map.json
+          if-no-files-found: error
+      - name: Upload Sentry symbols and maps
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+          SENTRY_DIST: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SENTRY_AUTH_TOKEN" && -z "$SENTRY_ORG" && -z "$SENTRY_PROJECT" ]]; then
+            echo "::warning::Sentry is unconfigured. Verified symbols and maps are retained as artifacts."
+            exit 0
+          fi
+          : "${SENTRY_AUTH_TOKEN:?Missing Sentry authentication}"
+          : "${SENTRY_ORG:?Missing Sentry organisation}"
+          : "${SENTRY_PROJECT:?Missing Sentry project}"
+          for flavor in staging prod; do
+            app_id=za.co.damiansalley.ronditrack_mobile
+            if [[ "$flavor" == staging ]]; then app_id="$app_id.staging"; fi
+            export SENTRY_RELEASE="$app_id@${GITHUB_REF_NAME#v}+$SENTRY_DIST"
+            root="build/assignment-12.2-release/$flavor"
+            dart run sentry_dart_plugin --sentry-define="symbols_path=$root/symbols" \
+              --sentry-define="build_path=$root/symbols" --sentry-define="dart_symbol_map_path=$root/obfuscation-map.json"
+          done
+      - name: Upload verified staging APK to Firebase
+        env:
+          DISTRIBUTION_ACCOUNT: ${{ secrets.FIREBASE_DISTRIBUTION_SERVICE_ACCOUNT }}
+          FIREBASE_STAGING_APP_ID: ${{ vars.FIREBASE_STAGING_APP_ID }}
+          DISTRIBUTE_TO_TESTERS: ${{ vars.FIREBASE_DISTRIBUTE_TO_TESTERS }}
+        run: |
+          set -euo pipefail
+          : "${DISTRIBUTION_ACCOUNT:?Missing App Distribution credentials}"
+          : "${FIREBASE_STAGING_APP_ID:?Missing staging Firebase app ID}"
+          umask 077
+          GOOGLE_APPLICATION_CREDENTIALS="$(mktemp "$RUNNER_TEMP/ronditrack-distribution.XXXXXXXX.json")"
+          export GOOGLE_APPLICATION_CREDENTIALS
+          trap 'rm -f -- "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
+          printf '%s' "$DISTRIBUTION_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          unset DISTRIBUTION_ACCOUNT
+          # The owner can opt in only after checking that testers contains the approved reviewer.
+          distribution_args=()
+          if [[ "$DISTRIBUTE_TO_TESTERS" == true ]]; then
+            distribution_args=(--groups testers)
+          fi
+          npx --yes firebase-tools@15.1.0 appdistribution:distribute \
+            build/assignment-12.2-release/staging/ronditrack-staging-*.apk \
+            --app "$FIREBASE_STAGING_APP_ID" --non-interactive "${distribution_args[@]}"

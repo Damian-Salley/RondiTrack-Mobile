@@ -1,4 +1,5 @@
-import java.util.Base64
+﻿import java.util.Base64
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -8,10 +9,11 @@ plugins {
 
 android {
     namespace = "za.co.damiansalley.ronditrack_mobile"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -72,12 +74,40 @@ android {
         }
     }
 
-    buildTypes {
-        release {
-            // Debug signing is used for assignment builds, not production publishing.
-            signingConfig = signingConfigs.getByName("debug")
+    val keyPropertiesFile = rootProject.file(
+        System.getenv("RONDITRACK_KEY_PROPERTIES") ?: "key.properties"
+    )
+    val keyProperties = Properties()
+    if (keyPropertiesFile.isFile) {
+        keyPropertiesFile.inputStream().use(keyProperties::load)
+    }
+
+    val uploadSigning = signingConfigs.create("upload") {
+        storeFile = keyProperties.getProperty("storeFile")?.let(::file)
+        storePassword = keyProperties.getProperty("storePassword")
+        keyAlias = keyProperties.getProperty("keyAlias")
+        keyPassword = keyProperties.getProperty("keyPassword")
+    }
+    gradle.taskGraph.whenReady {
+        if (allTasks.any { it.project == project && it.name.matches(Regex("(assemble|bundle).*Release")) }) {
+            require(uploadSigning.storeFile?.isFile == true &&
+                !uploadSigning.storePassword.isNullOrBlank() &&
+                !uploadSigning.keyAlias.isNullOrBlank() &&
+                !uploadSigning.keyPassword.isNullOrBlank()) {
+                "A valid external upload keystore and key.properties are required for release."
+            }
         }
     }
+
+    buildTypes {
+        release {
+            signingConfig = uploadSigning
+        }
+    }
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
 
 kotlin {

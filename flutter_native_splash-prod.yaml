@@ -1,0 +1,13 @@
+﻿flutter_native_splash:
+  android: true
+  ios: false
+  web: false
+  color: '#0E5244'
+  color_dark: '#0E5244'
+  image: assets/branding/prod.png
+  image_dark: assets/branding/prod.png
+  android_12:
+    color: '#0E5244'
+    color_dark: '#0E5244'
+    image: assets/branding/prod.png
+    image_dark: assets/branding/prod.png

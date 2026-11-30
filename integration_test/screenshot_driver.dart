@@ -6,7 +6,10 @@ Future<void> main() => integrationDriver(
   responseDataCallback: null,
   onScreenshot: (name, bytes, [_]) async {
     const pngHeader = '\x89PNG\r\n\x1a\n';
-    if (name != 'assignment-12.1-contribution' ||
+    if (!const {
+          'assignment-12.1-contribution',
+          'assignment-12.2-version',
+        }.contains(name) ||
         bytes.length < 1024 ||
         String.fromCharCodes(bytes.take(pngHeader.length)) != pngHeader) {
       return false;

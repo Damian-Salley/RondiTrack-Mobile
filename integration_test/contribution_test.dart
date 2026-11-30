@@ -1,9 +1,12 @@
-import 'package:drift/native.dart';
+﻿import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:ronditrack_mobile/app/installed_version.dart';
 import 'package:ronditrack_mobile/app/ronditrack_app.dart';
+import 'package:ronditrack_mobile/app/router.dart';
 import 'package:ronditrack_mobile/core/data/offline_database.dart';
 import 'package:ronditrack_mobile/core/offline_mode.dart';
 import 'package:ronditrack_mobile/core/offline_refresh.dart';
@@ -65,6 +68,9 @@ void main() {
     final repository = _CycleRepository();
     final container = ProviderContainer(
       overrides: [
+        installedPackageProvider.overrideWith(
+          (_) => PackageInfo.fromPlatform(),
+        ),
         offlineStorageEnabledProvider.overrideWithValue(true),
         offlineDatabaseProvider.overrideWithValue(db),
         stokvelRepositoryProvider.overrideWithValue(repository),
@@ -150,6 +156,14 @@ void main() {
       await binding.convertFlutterSurfaceToImage();
       await tester.pump();
       await binding.takeScreenshot('assignment-12.1-contribution');
+
+      // Show the installed package version in Profile.
+      final info = await PackageInfo.fromPlatform();
+      expect(info.packageName, 'za.co.damiansalley.ronditrack_mobile.dev');
+      container.read(routerProvider).go(const ProfileRoute().location);
+      await _waitFor(tester, find.text(installedVersion(info, 'dev')));
+      await tester.pump(const Duration(milliseconds: 400));
+      await binding.takeScreenshot('assignment-12.2-version');
     }
   });
 }

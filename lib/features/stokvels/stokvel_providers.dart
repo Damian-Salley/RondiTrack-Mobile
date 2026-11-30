@@ -60,3 +60,7 @@ Future<CycleClosePreview> cycleClosePreview(
   }
   throw UnsupportedError('Close preview requires the API.');
 }
+
+final closeCycleProvider = Provider<Future<void> Function(int, String)>(
+  (ref) => ref.read(apiClientProvider).closeCycle,
+);

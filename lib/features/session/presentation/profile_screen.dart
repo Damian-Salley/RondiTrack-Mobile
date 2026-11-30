@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:ronditrack_mobile/app/app_config.dart';
+import 'package:ronditrack_mobile/app/installed_version.dart';
 import 'package:ronditrack_mobile/core/offline_mode.dart';
 import 'package:ronditrack_mobile/features/contributions/contribution_providers.dart';
 import 'package:ronditrack_mobile/features/session/presentation/auth_provider.dart';
@@ -21,6 +23,10 @@ class ProfileScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(20),
         children: [
           if (auth case SignedIn(:final label)) Text(label),
+          if (ref.watch(installedPackageProvider).value case final package?)
+            Text(
+              installedVersion(package, ref.watch(appConfigProvider).flavor),
+            ),
           DropdownButtonFormField<String>(
             initialValue: language ?? '',
             decoration: InputDecoration(labelText: strings.language),

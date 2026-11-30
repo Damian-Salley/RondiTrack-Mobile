@@ -1,0 +1,13 @@
+﻿flutter_native_splash:
+  android: true
+  ios: false
+  web: false
+  color: '#6F3E0F'
+  color_dark: '#6F3E0F'
+  image: assets/branding/staging.png
+  image_dark: assets/branding/staging.png
+  android_12:
+    color: '#6F3E0F'
+    color_dark: '#6F3E0F'
+    image: assets/branding/staging.png
+    image_dark: assets/branding/staging.png

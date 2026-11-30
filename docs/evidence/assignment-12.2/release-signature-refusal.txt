@@ -1,0 +1,5 @@
+﻿Installed CI-signed staging APK v1.0.1 build 2 on the isolated API 34 emulator.
+The staging debug APK carries the same application ID and a different signing certificate.
+Used adb install -r -d so version-code checks did not substitute for the certificate test.
+adb.exe: failed to install C:\Users\Damian\Desktop\RondiTrackApp\RondiTrack-Mobile\build\app\outputs\flutter-apk\app-staging-debug.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package za.co.damiansalley.ronditrack_mobile.staging signatures do not match newer version; ignoring!]
+Update command exit: 1

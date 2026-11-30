@@ -6,6 +6,7 @@ import 'package:ronditrack_mobile/core/api_failure.dart';
 import 'package:ronditrack_mobile/core/data/map_api_failure.dart';
 import 'package:ronditrack_mobile/core/data/offline_database.dart';
 import 'package:ronditrack_mobile/core/offline_mode.dart';
+import 'package:ronditrack_mobile/core/push.dart';
 import 'package:ronditrack_mobile/features/session/data/session_api.dart';
 import 'package:ronditrack_mobile/features/session/data/session_dependencies.dart';
 import 'package:ronditrack_mobile/features/session/domain/persona.dart';
@@ -32,6 +33,16 @@ final class Restoring extends AuthState {
 }
 
 final authProvider = NotifierProvider<Auth, AuthState>(Auth.new);
+
+void registerPushOnSignIn(
+  ProviderContainer container,
+  PushRegistration registration,
+) {
+  // The same signed-in transition covers login, refresh and offline restore.
+  container.listen(authProvider, (previous, next) {
+    if (next is SignedIn && previous is! SignedIn) registration.signIn();
+  }, fireImmediately: true);
+}
 
 class Auth extends Notifier<AuthState> {
   static const refreshMargin = Duration(seconds: 30);
@@ -186,6 +197,8 @@ class Auth extends Notifier<AuthState> {
   }
 
   Future<void> _signOut(bool notifyServer) async {
+    final beforeSignOut = ref.read(beforeSignOutProvider);
+    if (beforeSignOut != null) await bestEffortPush(beforeSignOut);
     final generation = ++_generation;
     _credentials = null;
     final token = _refreshToken;
