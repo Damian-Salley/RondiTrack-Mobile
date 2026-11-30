@@ -1,0 +1,5 @@
+Signed staging 1.0.1 build 2 on the API 34 emulator, using the isolated HTTPS staging API.
+Used Upload proof > Take a photo > Android camera shutter > Done. The app returned to the cycle after upload.
+PostgreSQL length(Bytes), ContentType, and position of the JPEG EXIF signature:
+83222|image/jpeg|0
+The stored JPEG is 83,222 bytes and contains no EXIF signature. It fits the 5 MiB limit.
