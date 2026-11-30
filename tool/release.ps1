@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [string] $Tag = $env:GITHUB_REF_NAME,
     [string] $BuildNumber = $env:GITHUB_RUN_NUMBER
@@ -48,6 +48,11 @@ try {
         $isStaging = $flavor -eq 'staging'
         $url = if ($isStaging) { $env:STAGING_API_BASE_URL } else { $env:PROD_API_BASE_URL }
         $dsn = if ($isStaging) { $env:STAGING_SENTRY_DSN } else { $env:PROD_SENTRY_DSN }
+        if (-not $isStaging -and [string]::IsNullOrWhiteSpace($url)) {
+            # Keep the Play theory artifact disconnected until a real prod API is approved.
+            $url = (Get-Content -Raw 'config/prod.json' | ConvertFrom-Json).API_BASE_URL
+            Write-Warning 'Production bundle uses the reserved example endpoint. Keep it offline.'
+        }
         if ($url -notmatch '^https://[^/]+') { throw "Set an HTTPS API URL for $flavor." }
         $kind = if ($isStaging) { 'apk' } else { 'appbundle' }
         $extension = if ($isStaging) { 'apk' } else { 'aab' }

@@ -1412,7 +1412,7 @@ For a Firebase-enabled run, pass the ordinary flavour configuration first, then 
    | `ANDROID_KEY_ALIAS`, `ANDROID_UPLOAD_CERT_SHA256` | GitHub variables | Select upload key and verify signing |
    | `STAGING_API_BASE_URL`, `PROD_API_BASE_URL`, `STAGING_SENTRY_DSN`, `PROD_SENTRY_DSN` | GitHub variables | Build-time endpoints and telemetry settings |
    | `SENTRY_ORG`, `SENTRY_PROJECT`, `FIREBASE_STAGING_APP_ID` | GitHub variables | Upload destinations |
-   | `testers` | Workflow setting | Firebase App Distribution group |
+   | `FIREBASE_DISTRIBUTE_TO_TESTERS` | Optional GitHub variable | Set to `true` only after confirming the `testers` group contains the authorized reviewer |
 
    Decode credentials under the runner’s temporary directory. For local release signing, use ignored `android/key.properties` pointing to the external upload keystore. The API’s separate Firebase sender key lives outside tracked files and is mounted read-only in the container.
 7. Tag `vX.Y.Z` supplies the version name and the GitHub run number supplies the build number. For a local reproduction use that same CI run number. Android rejects a lower number with `INSTALL_FAILED_VERSION_DOWNGRADE`. Reviewers accept the Firebase App Distribution email, install the staging APK and sign in with a synthetic account.
@@ -1481,6 +1481,13 @@ cycle’s payouts screen. Capture the generic notification and tap it on the
 member device. Verify the cycle reloads and shows the member’s confirmed
 contribution. Show the installed version in Profile and redact synthetic
 sign-in credentials from the recording.
+
+The tagged workflow uploads the staging APK to Firebase before reviewer distribution
+is enabled. The `testers` group is used only with explicit owner opt-in.
+Until `PROD_API_BASE_URL` is configured, the production AAB uses the existing
+reserved `ronditrack.example` address for the Play theory artifact. Keep that
+bundle offline. When Sentry is unconfigured, the workflow retains the symbols
+and maps and reports that Sentry upload is still outstanding.
 
 Publishing the tunnel, tagging a real release and sending App Distribution
 invitations require the staging configuration and authorization. See the

@@ -1,4 +1,4 @@
-﻿name: Signed Android release
+name: Signed Android release
 
 on:
   push:
@@ -90,7 +90,13 @@ jobs:
           SENTRY_DIST: ${{ github.run_number }}
         run: |
           set -euo pipefail
+          if [[ -z "$SENTRY_AUTH_TOKEN" && -z "$SENTRY_ORG" && -z "$SENTRY_PROJECT" ]]; then
+            echo "::warning::Sentry is unconfigured. Verified symbols and maps are retained as artifacts."
+            exit 0
+          fi
           : "${SENTRY_AUTH_TOKEN:?Missing Sentry authentication}"
+          : "${SENTRY_ORG:?Missing Sentry organisation}"
+          : "${SENTRY_PROJECT:?Missing Sentry project}"
           for flavor in staging prod; do
             app_id=za.co.damiansalley.ronditrack_mobile
             if [[ "$flavor" == staging ]]; then app_id="$app_id.staging"; fi
@@ -99,10 +105,11 @@ jobs:
             dart run sentry_dart_plugin --sentry-define="symbols_path=$root/symbols" \
               --sentry-define="build_path=$root/symbols" --sentry-define="dart_symbol_map_path=$root/obfuscation-map.json"
           done
-      - name: Distribute verified staging APK to testers
+      - name: Upload verified staging APK to Firebase
         env:
           DISTRIBUTION_ACCOUNT: ${{ secrets.FIREBASE_DISTRIBUTION_SERVICE_ACCOUNT }}
           FIREBASE_STAGING_APP_ID: ${{ vars.FIREBASE_STAGING_APP_ID }}
+          DISTRIBUTE_TO_TESTERS: ${{ vars.FIREBASE_DISTRIBUTE_TO_TESTERS }}
         run: |
           set -euo pipefail
           : "${DISTRIBUTION_ACCOUNT:?Missing App Distribution credentials}"
@@ -113,6 +120,11 @@ jobs:
           trap 'rm -f -- "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
           printf '%s' "$DISTRIBUTION_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
           unset DISTRIBUTION_ACCOUNT
+          # The owner can opt in only after checking that testers contains the approved reviewer.
+          distribution_args=()
+          if [[ "$DISTRIBUTE_TO_TESTERS" == true ]]; then
+            distribution_args=(--groups testers)
+          fi
           npx --yes firebase-tools@15.1.0 appdistribution:distribute \
             build/assignment-12.2-release/staging/ronditrack-staging-*.apk \
-            --app "$FIREBASE_STAGING_APP_ID" --groups testers --non-interactive
+            --app "$FIREBASE_STAGING_APP_ID" --non-interactive "${distribution_args[@]}"
